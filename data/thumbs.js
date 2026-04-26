@@ -1,8 +1,31 @@
 (function() {
 
+  var normalizeIssueUrl = function(url) {
+    var link = document.createElement('a');
+    link.href = url;
+
+    // Strip anchors from every tracker URL before sending it to the API.  A
+    // fragment points at a section within the page, not at a distinct issue,
+    // and some trackers include comment anchors in copied URLs.
+    link.hash = '';
+
+    // Bugzilla links are often copied with extra query parameters or with the
+    // id parameter after other filters.  The Bountysource API only needs the
+    // canonical show_bug.cgi?id=<number> URL, so normalize it client-side to
+    // avoid parse retries ending in ERR2.
+    if (link.pathname.match(/\/show_bug\.cgi$/)) {
+      var match = link.search.match(/[?&]id=(\d+)/);
+      if (match) {
+        link.search = '?id=' + match[1];
+      }
+    }
+
+    return link.href;
+  };
+
   var ThumbBox = function(options) {
     options = options || {};
-    this.issue_url = options.issue_url;
+    this.issue_url = normalizeIssueUrl(options.issue_url);
     this.impression = options.impression;
     if (options.size === 'small') {
       this.container_class = 'bountysource-thumbs-box-mini';
@@ -238,7 +261,7 @@
     checkLaunchpadUrlForChange();
 
   // Bugzilla Issue Show
-  } else if (matches = document.location.href.match(/^https?:\/\/[^?]*\/show_bug\.cgi\?id=\d+/)) {
+  } else if (matches = document.location.href.match(/^https?:\/\/[^?]*\/show_bug\.cgi\?(?:.*&)?id=\d+/)) {
     document.body.classList.add('bountysource-thumbs-bugzilla');
 
     var box = new ThumbBox({ issue_url: matches[0], impression: 'show' });
